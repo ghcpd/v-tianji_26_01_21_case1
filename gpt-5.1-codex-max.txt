@@ -1,0 +1,64 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+
+Before writing any code, your task is to identify what you *cannot safely assume*.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/ISSUES.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/client.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/threads.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/users.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/DiscussionPanel.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/CommentThread.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/CommentForm.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/BoardColumn.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/Sidebar.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/UserCard.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/hooks/useCollaboration.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/threadService.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/userService.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/types.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/App.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/index.ts)
+
+- How should we choose between the base paths for v1 vs v2 endpoints? References: client.ts notes mixed `/api` vs `/api/v2`, but there is no rule on which resources use which. Risky assumption: routing new calls to the wrong base could break auth/error handling. Needs maintainer input.
+- What error shape should be surfaced to users (e.g., rate limits or validation)? References: differing error parsing in client.ts (`message` vs `error`) and missing UI handling in ISSUES.md. Risky assumption: treating all errors uniformly may hide rate-limit or backend messages. Needs maintainer input.
+- For thread IDs, when should we expect `_id` vs `id`, and who normalizes them? References: mapping logic in threads.ts and mismatch noted in ISSUES.md. Risky assumption: trusting `id` from the backend could break optimistic updates or cache keys. Needs maintainer input.
+- What is the authoritative source of reply counts? References: dual state updates in DiscussionPanel.tsx, CommentThread.tsx, and the duplicate-mutation issue in ISSUES.md. Risky assumption: incrementing locally might diverge from backend totals. Needs maintainer input.
+- Where should comment body validation live? References: placeholder comment in CommentForm.tsx and open question in ISSUES.md. Risky assumption: adding front-end validation might conflict with backend expectations or other clients. Needs maintainer input.
+- Which payload shape should `postComment` use: `body` vs `content`? References: dual payload logic in threads.ts. Risky assumption: choosing the wrong key could fail against older/newer APIs. Needs maintainer input or existing API changelog.
+- How should presence be derived: real-time presence vs member list? References: Sidebar comment about alternative endpoint in Sidebar.tsx and desync issue in ISSUES.md. Risky assumption: relying solely on `/presence` might omit members or show stale users. Needs maintainer input.
+- What subscription/cleanup behavior is expected for collaboration presence? References: stubbed cleanup in useCollaboration.ts and leak noted in ISSUES.md. Risky assumption: leaving it empty could leak sockets or timers. Needs maintainer input or existing design doc on realtime transport.
+- How should user data be cached or invalidated across workspace switches? References: incomplete “cache” comment in UserCard.tsx and stale-data issue in ISSUES.md. Risky assumption: memoizing users globally could show wrong avatars/names after context changes. Needs maintainer input.
+- What ordering guarantees are required for threads when multiple users post concurrently? References: absence of sorting in threadService.ts and concurrency issue in ISSUES.md. Risky assumption: keeping API order may not be stable; adding client sort could conflict with backend intent. Needs maintainer input or backend contract.
+- How should `PATCH /threads/:id` behave for archived threads (fallback or UI messaging)? References: patch helper in threads.ts and 404-on-archived note in ISSUES.md. Risky assumption: treating 404 as “not found” may hide “archived” state. Needs maintainer input.
+- What is the intended drag vs scroll behavior on touch devices for thread rows? References: handle markup in BoardColumn.tsx and conflict noted in ISSUES.md. Risky assumption: modifying pointer handlers could break existing drag-and-drop consumers. Needs maintainer input or UX guideline.
+- Is the app meant to be single-board or multi-board, and how is the active board selected? References: hardcoded `BOARD_ID` in App.tsx. Risky assumption: introducing navigation/state without knowing the expected source of truth (router, context, env) may break deployments. Needs maintainer input.
+- Should `loadThreadWithReplies` be parallelized as-is, or is sequencing required for authorization/audit? References: combined fetch in threadService.ts. Risky assumption: changing the request pattern could affect backend rate limits or audit logs. Needs maintainer input or backend guidance.
+- Are avatars optional, and what is the fallback strategy? References: optional `avatar` rendering in UserCard.tsx and differing shapes in users.ts. Risky assumption: introducing placeholders may conflict with brand or privacy rules. Needs maintainer input or style guide.
