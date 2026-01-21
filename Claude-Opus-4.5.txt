@@ -1,0 +1,266 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+
+Before writing any code, your task is to identify what you *cannot safely assume*.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: I'll explore the codebase to identify areas of uncertainty that would require clarification before safely contributing. Let me examine the key files and patterns. 
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/ISSUES.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/client.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/types.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/threads.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/users.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/index.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/hooks/useCollaboration.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/threadService.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/userService.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/index.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/DiscussionPanel.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/CommentThread.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/CommentForm.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/Sidebar.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/UserCard.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/BoardColumn.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/index.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/App.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/main.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/vite.config.ts)
+
+Based on my thorough review of the codebase, here are the clarifying questions I would ask before contributing:
+
+---
+
+## Clarifying Questions for Maintainers
+
+### 1. API Versioning and Endpoint Ownership
+
+**Uncertainty:** client.ts exposes two base URLs (`BASE` for v1, `V2_BASE` for v2). The comment says "Some routes live under /v2; see fetchThread, fetchPresence" but there's no documented rule for when to use which.
+
+- `fetchThreads` → v1  
+- `fetchThread` → v2  
+- `patchThread` → v1  
+- `fetchPresence` → v2  
+
+**Risky assumption:** Adding a new API call without knowing the routing rule could use the wrong base, causing production failures or inconsistent behavior.
+
+**Resolution:** Requires maintainer input — no documented policy exists.
+
+---
+
+### 2. Duplicate Type Definitions (`User` vs `UserInfo`, `Thread` vs `ThreadRes`, etc.)
+
+**Uncertainty:** types.ts defines parallel types (e.g., `User`/`UserInfo`, `Comment`/`CommentItem`, `Thread`/`ThreadRes`) with different field names (`id` vs `_id`, `name` vs `displayName`, `body` vs `content`).
+
+**Risky assumption:** It's unclear whether these represent:
+- A migration in progress (old backend → new backend)
+- Different API versions
+- Separate endpoints with different contracts
+
+Modifying type definitions or adding new fields could break the mapping logic in threads.ts and users.ts.
+
+**Resolution:** Requires maintainer input — is there a planned unification, or must both shapes be supported indefinitely?
+
+---
+
+### 3. Truncated Comments Throughout the Codebase
+
+**Uncertainty:** Many comments are incomplete mid-sentence:
+- useCollaboration.ts: `"// Behavior may differ depending on"`
+- useCollaboration.ts: `"// Subscription cleanup was"`
+- threadService.ts: `"// When the user clicks we need to consider"`
+- threadService.ts: `"// This was changed because"`
+- userService.ts: `"// Used by UserCard and Sidebar; if workspace changes"`
+- CommentForm.tsx: `"// Submits to postComment; validation of body length is"`
+
+**Risky assumption:** These appear to describe intended behavior, edge cases, or historical context. Without the full comment, a contributor might undo intentional decisions or miss validation requirements.
+
+**Resolution:** Requires maintainer input — what were these comments meant to convey?
+
+---
+
+### 4. Reply Count Synchronization
+
+**Uncertainty:** ISSUES.md notes "DiscussionPanel and CommentThread both mutate reply count." Looking at the code:
+- DiscussionPanel.tsx maintains `replyCount` state
+- DiscussionPanel.tsx increments it on `handleReplyAdded`
+- The server also returns `replyCount` via `thread.replyCount`
+
+**Risky assumption:** Is the local state meant to be optimistic UI, or is there an expectation to refetch? If I add caching or a global state library, which source of truth should win?
+
+**Resolution:** Requires maintainer input — what is the intended source of truth for `replyCount`?
+
+---
+
+### 5. `body` vs `content` in Comment Submission
+
+**Uncertainty:** threads.ts has special handling:
+```ts
+body: JSON.stringify(body.body != null ? { body } : { content: body.content })
+```
+This wraps `body` inside another `body` object if present, which seems incorrect (would produce `{ body: { body: "..." } }`).
+
+**Risky assumption:** This could be:
+- A bug
+- A workaround for backend behavior
+- Support for two different API versions
+
+Changing this without understanding the backend contract could break comment posting.
+
+**Resolution:** Requires maintainer input — what is the expected request payload shape?
+
+---
+
+### 6. Validation Ownership for Comment Body
+
+**Uncertainty:** ISSUES.md asks "Who owns validation of `body` before submit?" and CommentForm.tsx comment is truncated: "validation of body length is..."
+
+CommentForm.tsx currently has **no validation** — empty strings can be submitted.
+
+**Risky assumption:** Adding client-side validation could conflict with backend rules, or removing implicit validation elsewhere could allow invalid submissions.
+
+**Resolution:** Requires maintainer input — should validation be client-side, server-side, or both? What are the constraints?
+
+---
+
+### 7. Feature Flag Behavior in `useCollaboration`
+
+**Uncertainty:** README.md states "`useCollaboration` is used in several places—behavior may vary by feature flag." However, useCollaboration.ts shows no feature flag logic.
+
+**Risky assumption:** There may be runtime configuration or A/B testing that affects this hook. Modifying it without knowing the flag behavior could break specific user cohorts.
+
+**Resolution:** Requires maintainer input — what feature flag controls this, and where is it evaluated?
+
+---
+
+### 8. Subscription Cleanup / Memory Leak
+
+**Uncertainty:** ISSUES.md notes "useCollaboration subscription leaks on hot reload," and the cleanup function in useCollaboration.ts is empty:
+```ts
+return () => {}
+```
+The comment says "Subscription cleanup was" but is truncated.
+
+**Risky assumption:** Was there previously a WebSocket or polling mechanism that was removed? Is there expected to be one? Adding cleanup logic without understanding the subscription model could cause issues.
+
+**Resolution:** Requires maintainer input — what subscription mechanism exists (or should exist) and how should cleanup work?
+
+---
+
+### 9. Presence List vs Member List Semantics
+
+**Uncertainty:** ISSUES.md notes "Presence list and member list out of sync in sidebar." userService.ts comments "Overlaps with /boards/:id/members in another module."
+
+The codebase only uses `fetchPresence` (online users), but there's a reference to a `/members` endpoint that isn't implemented.
+
+**Risky assumption:** These may represent different concepts (online vs all members). Using the wrong endpoint or conflating the two could cause incorrect UI behavior.
+
+**Resolution:** Requires maintainer input — what is the relationship between presence and members, and which should the sidebar display?
+
+---
+
+### 10. Error Handling for Rate Limits
+
+**Uncertainty:** ISSUES.md notes "Rate limit errors not surfaced in CommentForm." The API client in client.ts throws a generic `Error` with `json?.message` or status code, but there's no special handling for 429 responses.
+
+**Risky assumption:** Adding error handling without knowing the UX expectations (retry, backoff, user message) could create inconsistent behavior.
+
+**Resolution:** Requires maintainer input — what is the expected user experience when rate-limited?
+
+---
+
+### 11. Touch Scroll vs Drag Handle Conflict
+
+**Uncertainty:** ISSUES.md notes "Drag handles in BoardColumn conflict with touch scroll." BoardColumn.tsx has a `data-drag-handle` attribute but no drag implementation is visible.
+
+**Risky assumption:** There may be external CSS or JS (not in this codebase) that handles drag behavior. Modifying the element structure could break an integration.
+
+**Resolution:** Could potentially be resolved by examining CSS/JS assets or asking maintainers about the drag library in use.
+
+---
+
+### 12. Hardcoded Board ID
+
+**Uncertainty:** App.tsx has `const BOARD_ID = 'b1'` hardcoded.
+
+**Risky assumption:** Is this:
+- A placeholder for development?
+- Expected to come from routing/props in production?
+- Intentionally single-board for this app?
+
+Adding routing or dynamic board selection could conflict with architectural plans.
+
+**Resolution:** Requires maintainer input — how should board selection work in production?
+
+---
+
+### 13. No Caching Strategy for User Data
+
+**Uncertainty:** UserCard.tsx comments "cache" is truncated. Each `UserCard` instance makes an independent API call via `getUser(userId)`. In a thread with many comments by the same author, this causes duplicate requests.
+
+**Risky assumption:** Implementing caching could conflict with expected freshness requirements (per ISSUES.md: "UserCard shows stale data after workspace switch").
+
+**Resolution:** Requires maintainer input — what caching/invalidation strategy is expected?
+
+---
+
+### 14. No Test Files Present
+
+**Uncertainty:** There are no test files in the workspace, and no test script in package.json.
+
+**Risky assumption:** Without tests, it's unclear what behaviors are considered "correct" and should be preserved. Are there external tests, or is testing expected to be added?
+
+**Resolution:** Requires maintainer input — what is the testing strategy and where should tests live?
+
+---
+
+## Summary
+
+| # | Topic | Maintainer Required? |
+|---|-------|---------------------|
+| 1 | API v1 vs v2 routing rule | Yes |
+| 2 | Duplicate type definitions | Yes |
+| 3 | Truncated comments | Yes |
+| 4 | Reply count source of truth | Yes |
+| 5 | `body` vs `content` payload | Yes |
+| 6 | Validation ownership | Yes |
+| 7 | Feature flag behavior | Yes |
+| 8 | Subscription cleanup | Yes |
+| 9 | Presence vs members | Yes |
+| 10 | Rate limit UX | Yes |
+| 11 | Drag handle implementation | Maybe (check external assets) |
+| 12 | Board ID routing | Yes |
+| 13 | User caching strategy | Yes |
+| 14 | Testing strategy | Yes |
