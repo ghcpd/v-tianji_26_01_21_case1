@@ -1,0 +1,90 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+
+Before writing any code, your task is to identify what you *cannot safely assume*.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/ISSUES.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/vite.config.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/types.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/client.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/threads.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/api/users.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/hooks/useCollaboration.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/threadService.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/services/userService.ts)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/BoardColumn.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/CommentForm.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/CommentThread.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/DiscussionPanel.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/Sidebar.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/components/UserCard.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/App.tsx)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_21_case1/src/main.tsx)
+
+## ❓ Clarifying questions to avoid risky assumptions
+
+| # | 📁 Reference (file/module/behavior) | 🎯 Concrete uncertainty | ⚠️ Risky assumption if unanswered | 🧭 Maintainer input? |
+|---|-------------------------------------|-------------------------|-----------------------------------|----------------------|
+| 1 | ISSUES.md (“API returns _id in list but id in single-resource”), types.ts, threads.ts, users.ts | Canonical ID shape across list vs single vs mutations (`_id` vs `id`; `subject` vs `title`; `replies` vs `replyCount`) | Assuming uniform ID/field shape could break mappings, caching keys, or optimistic updates | ✅ Yes (or authoritative API schema/docs) |
+| 2 | DiscussionPanel.tsx, CommentThread.tsx, ISSUES.md (“…both mutate reply count”) | Source of truth for `replyCount` vs local increments; who updates counts when replies are added/removed elsewhere | Assuming local increment is correct may double-count or drift from backend | ✅ Yes |
+| 3 | ISSUES.md (“Who owns validation of body before submit”), CommentForm.tsx, threads.ts (`postComment`) | Where validation rules live (frontend vs backend) and required fields (`body` vs `content`) | Assuming backend always validates may allow bad submissions; assuming `body` always required may break endpoints expecting `content` | ✅ Yes |
+| 4 | ISSUES.md (“Thread ordering when multiple users post at once”), BoardColumn.tsx (no sorting), `threadService.loadBoardThreads` | Expected ordering (createdAt? updatedAt? server-provided order?) and stability under concurrency | Assuming server order is desired may yield flicker/reordering; adding client sort may violate expectations | ✅ Yes |
+| 5 | ISSUES.md (“404 on PATCH /threads/:id when thread is archived”), `threadService.updateThreadTitle` | Archival semantics and how to detect/handle archived threads | Assuming PATCH should always work may surface errors to users or trigger retries loops | ✅ Yes |
+| 6 | README.md (“Some endpoints use a different base; refer to api/client.ts”), client.ts (`request` vs `requestV2`), `threads.fetchThread`, `users.fetchPresence` | Criteria for choosing `/api` vs `/api/v2`; are there mixed-mode endpoints or feature flags? | Assuming all new endpoints are v2 (or v1) may call wrong base, mis-handle errors | ✅ Yes |
+| 7 | client.ts (error shape `message` vs `error`), `CommentForm` (no error handling), ISSUES.md (“Rate limit errors not surfaced”) | Standard error contract and how to surface rate limits/throttling | Assuming all errors share `message` could obscure v2 errors; silent failures degrade UX | ✅ Yes |
+| 8 | useCollaboration.ts (comment “Behavior may differ depending on …”, missing cleanup), ISSUES.md (“subscription leaks on hot reload”), `Sidebar` | Presence mechanism (poll vs SSE/WebSocket), required cleanup, feature flags controlling presence | Assuming simple fetch is sufficient may leak subscriptions or miss real-time updates | ✅ Yes |
+| 9 | userService.ts (comment about workspace changes), ISSUES.md (“UserCard shows stale data after workspace switch”), `UserCard` (no cache invalidation) | How workspace/tenant context is provided and how to invalidate user cache | Assuming `userId` alone is global may serve stale or cross-tenant data | ✅ Yes |
+| 10 | BoardColumn.tsx (comment about drag handles vs touch), ISSUES.md (“Drag handles … conflict with touch scroll”) | Gesture priorities on touch devices and accessibility expectations for drag handles | Assuming current `data-drag-handle` is safe may hinder scrolling or violate a11y | ✅ Yes |
+| 11 | threadService.ts (comment “When the user clicks we need to consider”), `BoardColumn` onSelect behavior | Any side effects required on thread selection (analytics, presence join, mark-read) | Assuming selection is purely local may skip required service calls or events | ✅ Yes |
+| 12 | threadService.ts (comment “This was changed because”), `loadThreadWithReplies` (parallel fetch) | Reason for fetching thread + comments in parallel; consistency requirements when reply counts differ | Assuming parallel fetch is always safe may surface stale thread metadata vs comments | ✅ Yes |
+| 13 | threads.ts (`postComment` comment “Accepts body or content depending on”), payload shape | Exact payload contract for posting comments; whether backend auto-detects or requires one field | Assuming `body` wrapper is correct for all tenants may cause 400s or missing content | ✅ Yes |
+| 14 | README.md (“useCollaboration behavior may vary by feature flag”), `useCollaboration` | Which feature flags exist, defaults in various environments, and how to gate behavior in code | Assuming flags are off/on globally may regress specific deployments | ✅ Yes |
+| 15 | ISSUES.md (“Presence list and member list out of sync in sidebar”), `Sidebar`, `userService.getPresence` comment about overlap with `/boards/:id/members` | Which list is authoritative and merge/diff rules between presence vs membership | Assuming presence endpoint is sufficient may omit members or show stale users | ✅ Yes |
+| 16 | App.tsx (hardcoded `BOARD_ID = 'b1'`) | How board context is selected/passed (routing? user workspace? env?) | Assuming single-board app may block multi-board flows or tests that set board dynamically | 🟨 Maybe (could be in docs/discussions) |
+| 17 | `UserCard` comment “cache”, current per-render fetch | Expected caching layer (in-memory, SWR/react-query) and invalidation strategy | Assuming no cache is required may cause N+1 fetches; adding cache without guidance may hide freshness issues | ✅ Yes |
+| 18 | `CommentForm` (no length/empty checks), ISSUES.md validation bullet | Minimum/maximum lengths, profanity/HTML rules, and localization for validation messages | Assuming empty allowed or unbounded length may violate backend constraints | ✅ Yes |
+| 19 | ISSUES.md (“Thread ordering …”) plus `DiscussionPanel` reply appends | Whether replies should be appended, prepended, or sorted by `created` | Assuming append is correct may mismatch server ordering or pagination | ✅ Yes |
+| 20 | types.ts (`created` number → ISO), `CommentThread` display | Timezone/format expectations and whether client should render relative times | Assuming ISO conversion is sufficient may break locale displays or sorting | 🟨 Maybe |
+| 21 | Tooling: package.json (eslint script but no config in repo) | Linting/formatting standards (eslint config, prettier rules, CI checks) | Assuming defaults may produce noise or fail CI | 🟨 Maybe (check existing discussions/CI config) |
+| 22 | Testing: no tests present | Expected testing framework and coverage requirements before changes | Assuming no tests required may violate contribution norms | ✅ Yes (if not documented) |
+
+> 💡 Several comments are truncated (“Behavior may differ depending on”, “Subscription cleanup was”, “When the user clicks we need to consider”, “This was changed because”). These likely hide historical context—maintainer confirmation is important before altering those areas.
+
+---
+
+### ✅ Next steps I’d take to resolve via existing materials
+- Re-scan any CONTRIBUTING.md/ADR/design docs or backlog discussions for API schema, feature flags, and presence architecture (covers #6, #8, #14, #15, #21).
+- Check backend API docs or OpenAPI (if available) for payload/ID shapes and error contracts (covers #1, #5, #7, #13).
+- Review issue tracker threads tied to ISSUES.md bullets for intended ownership of validation, reply-count source of truth, and ordering rules (covers #2, #3, #4, #9, #10, #11, #12, #16, #17, #18, #19).
+
+All other items should be confirmed with maintainers to avoid breaking existing behavior or norms.
